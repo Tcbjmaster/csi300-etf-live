@@ -7,4 +7,4 @@
 - 头部基金规模占沪深300流通市值比例图
 - 数据浏览器直连：腾讯行情/K线、天天基金净值、东方财富指数市值
 
-在线访问：GitHub Pages 地址见仓库 Settings → Pages。
+在线访问：<https://tcbjmaster.github.io/csi300-etf-live/>
