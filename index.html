@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="auto">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>沪深300 ETF 溢价观察台 · 实时溢价率曲线 / 规模占流通市值比例</title>
+<meta name="description" content="12只沪深300 ETF 实时溢价率对比、历史溢价曲线、头部基金规模占沪深300流通市值比例。数据浏览器直连腾讯行情/天天基金净值/东方财富指数市值，零服务器。">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📈</text></svg>">
+<style>
+/* ============ 设计令牌（亮/暗两套，来自已验证调色板） ============ */
+:root{
+  color-scheme: light;
+  --page:#f9f9f7; --surface:#fcfcfb; --surface2:#f4f3f0;
+  --ink:#0b0b0b; --ink2:#52514e; --muted:#898781;
+  --grid:#e1e0d9; --baseline:#c3c2b7; --ring:rgba(11,11,11,.10);
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100; --s5:#e87ba4; --s6:#008300; --s7:#6250d6; --s8:#e34948;
+  --sgray:#a5a39c;
+  --up:#c03434; --down:#0c7a2e;            /* 中国口径：红涨/贵，绿跌/便宜 */
+  --upwash:rgba(192,52,52,.10); --downwash:rgba(12,122,46,.10);
+  --bar1:#2a78d6;
+  --accent:#2a78d6;
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --page:#0d0d0d; --surface:#1a1a19; --surface2:#222221;
+  --ink:#f0efec; --ink2:#c3c2b7; --muted:#898781;
+  --grid:#2c2c2a; --baseline:#383835; --ring:rgba(255,255,255,.10);
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#d55181; --s6:#008300; --s7:#9085e9; --s8:#e66767;
+  --sgray:#6f6e68;
+  --up:#e66767; --down:#2fbf71;
+  --upwash:rgba(230,103,103,.14); --downwash:rgba(47,191,113,.14);
+  --bar1:#3987e5;
+  --accent:#3987e5;
+}
+@media (prefers-color-scheme: dark){
+  :root[data-theme="auto"]{
+    color-scheme: dark;
+    --page:#0d0d0d; --surface:#1a1a19; --surface2:#222221;
+    --ink:#f0efec; --ink2:#c3c2b7; --muted:#898781;
+    --grid:#2c2c2a; --baseline:#383835; --ring:rgba(255,255,255,.10);
+    --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#d55181; --s6:#008300; --s7:#9085e9; --s8:#e66767;
+    --sgray:#6f6e68;
+    --up:#e66767; --down:#2fbf71;
+    --upwash:rgba(230,103,103,.14); --downwash:rgba(47,191,113,.14);
+    --bar1:#3987e5;
+    --accent:#3987e5;
+  }
+}
+*{box-sizing:border-box; margin:0; padding:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--page); color:var(--ink);
+  font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  font-size:14px; line-height:1.55}
+.wrap{max-width:1180px; margin:0 auto; padding:18px 16px 60px}
+.num{font-variant-numeric:tabular-nums}
+a{color:var(--accent)}
+/* ============ 顶栏 ============ */
+header.top{display:flex; align-items:flex-start; gap:12px; flex-wrap:wrap; margin-bottom:4px}
+h1{font-size:21px; font-weight:700; letter-spacing:.5px}
+h1 .beta{font-size:11px; color:var(--muted); font-weight:400; margin-left:6px}
+.sub{color:var(--ink2); font-size:12.5px; margin-top:2px}
+.topbtns{margin-left:auto; display:flex; gap:8px; align-items:center}
+button{font:inherit; color:var(--ink); background:var(--surface); border:1px solid var(--ring);
+  border-radius:8px; padding:5px 12px; cursor:pointer}
+button:hover{border-color:var(--baseline)}
+button.primary{background:var(--accent); border-color:var(--accent); color:#fff}
+#status{font-size:12px; color:var(--ink2); margin:8px 0 14px; display:flex; gap:14px; flex-wrap:wrap; align-items:center}
+#status .err{color:var(--up)}
+.dot{display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--down); margin-right:5px; vertical-align:1px}
+.dot.live{background:var(--up); animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.35}}
+/* ============ KPI ============ */
+.kpis{display:grid; grid-template-columns:repeat(auto-fit,minmax(158px,1fr)); gap:10px; margin-bottom:16px}
+.tile{background:var(--surface); border:1px solid var(--ring); border-radius:12px; padding:12px 14px}
+.tile .k{font-size:12px; color:var(--muted)}
+.tile .v{font-size:22px; font-weight:700; margin-top:2px; letter-spacing:.2px}
+.tile .v small{font-size:12px; font-weight:400; color:var(--ink2); margin-left:2px}
+.tile .s{font-size:11.5px; color:var(--ink2); margin-top:2px}
+.up{color:var(--up)} .down{color:var(--down)} .flat{color:var(--muted)}
+/* ============ 区块 ============ */
+section{background:var(--surface); border:1px solid var(--ring); border-radius:14px; padding:16px; margin-bottom:16px}
+section>h2{font-size:16px; margin-bottom:2px}
+section>.hint{font-size:12.5px; color:var(--ink2); margin-bottom:12px}
+/* ============ 表格 ============ */
+.tblwrap{overflow-x:auto; border:1px solid var(--ring); border-radius:10px}
+table{border-collapse:collapse; width:100%; min-width:920px; background:var(--surface)}
+th,td{padding:7px 10px; text-align:right; white-space:nowrap; border-bottom:1px solid var(--grid); font-size:13px}
+th{position:sticky; top:0; background:var(--surface2); color:var(--ink2); font-weight:600; cursor:pointer; user-select:none; z-index:2}
+th:hover{color:var(--ink)}
+th .arr{font-size:9px; margin-left:2px}
+td.l,th.l{text-align:left}
+tr.fund{cursor:pointer}
+tr.fund:hover td{background:var(--surface2)}
+tr.sel td{background:color-mix(in srgb,var(--accent) 7%,var(--surface))}
+tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+.fname{font-weight:600}
+.fcode{font-size:11px; color:var(--muted); margin-left:5px}
+.sw{display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:6px; vertical-align:0}
+.wash-up{background:var(--upwash)} .wash-down{background:var(--downwash)}
+.cellsub{display:block; font-size:10.5px; color:var(--muted)}
+.pbar{display:inline-block; vertical-align:middle; width:52px; height:4px; border-radius:2px; background:var(--grid); margin-left:7px; overflow:hidden}
+.pbar i{display:block; height:100%; background:var(--bar1); border-radius:2px}
+/* ============ 图表 ============ */
+.filterrow{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px}
+.seg{display:inline-flex; border:1px solid var(--ring); border-radius:8px; overflow:hidden}
+.seg button{border:0; border-radius:0; padding:4px 12px; font-size:12.5px; background:var(--surface)}
+.seg button.on{background:var(--accent); color:#fff}
+.chips{display:flex; flex-wrap:wrap; gap:6px}
+.chip{display:inline-flex; align-items:center; gap:6px; border:1px solid var(--ring); border-radius:999px;
+  padding:3px 11px; font-size:12.5px; cursor:pointer; background:var(--surface); color:var(--ink2)}
+.chip .sw{width:9px; height:9px; border-radius:50%; margin:0}
+.chip.on{color:var(--ink); border-color:var(--baseline); background:var(--surface2); font-weight:600}
+.chip.med{cursor:default}
+.chip.med .sw{background:var(--ink)}
+.chip:disabled{opacity:.45; cursor:not-allowed}
+.chiphint{font-size:11.5px; color:var(--muted)}
+.chartwrap{position:relative; margin-top:6px}
+.chartwrap svg{display:block; width:100%; height:auto}
+.tooltip{position:absolute; pointer-events:none; background:var(--surface); border:1px solid var(--ring);
+  border-radius:9px; padding:8px 10px; font-size:12px; box-shadow:0 4px 16px rgba(0,0,0,.12); min-width:150px; display:none; z-index:5}
+.tooltip .tt-date{font-weight:700; margin-bottom:4px}
+.tooltip .tt-row{display:flex; align-items:center; gap:6px; justify-content:space-between}
+.tooltip .tt-row .n{color:var(--ink2); display:flex; align-items:center; gap:5px}
+.tooltip .tt-row .val{font-weight:600}
+.axis-t{fill:var(--muted); font-size:10.5px}
+.gridline{stroke:var(--grid); stroke-width:1}
+.baseline{stroke:var(--baseline); stroke-width:1}
+/* 小倍数卡 */
+.sparks{display:grid; grid-template-columns:repeat(auto-fill,minmax(168px,1fr)); gap:10px; margin-top:14px}
+.spcard{border:1px solid var(--ring); border-radius:10px; padding:9px 10px 7px; cursor:pointer; background:var(--surface)}
+.spcard:hover{border-color:var(--baseline)}
+.spcard.sel{border-color:var(--accent); box-shadow:0 0 0 1px var(--accent)}
+.spcard .hd{display:flex; align-items:baseline; gap:6px; font-size:12px}
+.spcard .hd .nm{font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.spcard .hd .pv{margin-left:auto; font-weight:700}
+.spcard .ft{display:flex; justify-content:space-between; font-size:10.5px; color:var(--muted); margin-top:3px}
+/* ============ 占比条形图 ============ */
+.mcstats{display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; margin-bottom:14px}
+/* ============ 说明 ============ */
+details{border:1px solid var(--ring); border-radius:10px; padding:9px 13px; margin-top:8px; background:var(--surface)}
+summary{cursor:pointer; font-weight:600; font-size:13px}
+details p, details li{font-size:12.8px; color:var(--ink2); margin-top:6px}
+details ul{padding-left:20px}
+.note{font-size:12px; color:var(--muted); margin-top:10px}
+footer{color:var(--muted); font-size:12px; text-align:center; margin-top:8px}
+@media (max-width:640px){
+  h1{font-size:18px}
+  .tile .v{font-size:19px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <div>
+    <h1>沪深300 ETF 溢价观察台<span class="beta">公开页 · 零依赖单文件</span></h1>
+    <div class="sub">12 只沪深300 ETF 实时溢价率对比 · 历史溢价曲线 · 头部基金规模占沪深300流通市值比例</div>
+  </div>
+  <div class="topbtns">
+    <button id="themeBtn" title="切换主题">🌓 主题</button>
+    <button id="refreshBtn" class="primary">↻ 刷新数据</button>
+  </div>
+</header>
+
+<div id="status"><span><span class="dot" id="statusDot"></span><span id="statusText">正在初始化…</span></span></div>
+
+<!-- ============ KPI ============ -->
+<div class="kpis" id="kpis"></div>
+
+<!-- ============ 主表 ============ -->
+<section>
+  <h2>① 实时对比表</h2>
+  <div class="hint">现价/涨跌/溢价率为实时口径（盘中溢价 = 现价 ÷ 参考净值 − 1，参考净值 = 最新公布净值 × 指数实时涨幅；当日净值公布后自动切换为「收盘价 ÷ 当日净值」确认口径）。<b>点击任意一行</b>可在下方曲线图中加入/移出该基金。</div>
+  <div class="tblwrap"><table id="tbl"></table></div>
+</section>
+
+<!-- ============ 溢价率曲线 ============ -->
+<section>
+  <h2>② 溢价率历史曲线</h2>
+  <div class="hint">每只基金的每日溢价率 = 当日收盘价 ÷ 当日单位净值 − 1（不复权口径对齐，分红除权日价格与净值同步下调，曲线自洽）。粗黑线为 12 只的中位数；最后一点的空心圆为今日实时值（净值未公布时按指数折算估算）。悬停查看十字线数值；点下方小卡片可切换显示的基金（最多 6 只）。</div>
+  <div class="filterrow">
+    <span class="chiphint">窗口</span>
+    <div class="seg" id="winSeg"></div>
+    <span class="chiphint" style="margin-left:6px">基金</span>
+    <div class="chips" id="chips"></div>
+    <span class="chiphint" id="selCount"></span>
+  </div>
+  <div class="chartwrap" id="bigwrap">
+    <div class="tooltip" id="bigtip"></div>
+  </div>
+  <div class="sparks" id="sparks"></div>
+</section>
+
+<!-- ============ 流通市值占比 ============ -->
+<section>
+  <h2>③ 头部沪深300基金 · 占沪深300流通市值比例</h2>
+  <div class="hint">分子 = 各 ETF 实时规模（最新份额 × 现价，交易所份额 T+1 披露，故较实际略有滞后）；分母 = 沪深300指数成分股流通市值合计（东方财富，实时）。场外联接基金未计入，此图衡量的是<b>场内 ETF 资金对沪深300筹码的直接持有强度</b>——比例越高，指数的「被动锁仓」越重。</div>
+  <div class="mcstats" id="mcstats"></div>
+  <div class="chartwrap" id="barwrap">
+    <div class="tooltip" id="bartip"></div>
+  </div>
+</section>
+
+<!-- ============ 说明 ============ -->
+<section>
+  <h2>口径 · 数据来源 · 风险提示</h2>
+  <details open><summary>溢价率与偏离、分位的口径</summary>
+    <ul>
+      <li><b>实时溢价率</b>：现价 ÷ 参考净值 − 1。盘中参考净值 = 最新公布单位净值 ×（沪深300指数现价 ÷ 指数昨收），依据 ETF 对指数的紧密跟踪（日跟踪偏差通常 &lt;0.1%）；当日净值公布后（约 20:00 起）切换为收盘价 ÷ 当日净值。表格小字标注当前口径。</li>
+      <li><b>历史溢价</b>：当日收盘价 ÷ 当日单位净值 − 1。价格取不复权日线、净值取除权后单位净值，两者在分红日同步下调，口径自洽。</li>
+      <li><b>溢价偏离 vs 中位</b>：该只当前溢价 − 12 只当前溢价的中位数（pp）。用中位数避免单只极端值拉偏平均。偏离超过全组 1.2×MAD（中位数绝对偏差）时加底色：红 = 明显偏贵、绿 = 明显偏便宜。</li>
+      <li><b>溢价分位</b>：当前溢价在该只自身近 30/60/120 个交易日溢价序列中的百分位，100% = 区间最贵。分位只能竖着读（每只和自己比），不能横着比。</li>
+      <li><b>规模</b>：腾讯行情的市值口径（最新总份额 × 现价）。沪深300 ETF 为实物申赎 ETF，份额每日随申赎变动，交易所 T+1 披露。</li>
+    </ul>
+  </details>
+  <details><summary>占流通市值比例的口径</summary>
+    <ul>
+      <li>占比 = ETF 场内规模 ÷ 沪深300成分股流通市值合计。流通市值来自东方财富指数行情（secid=1.000300 的 f117 字段），实时。</li>
+      <li>未计入：场外联接基金、指数增强基金、跟踪沪深300的主动基金与雪球等衍生结构。此图只度量场内 ETF 的直接持有。</li>
+      <li>读法参考：占比持续抬升 = 被动资金净流入超过筹码扩速（常见于大级别增持周期）；占比快速回落未必是赎回，也可能是流通市值本身快速膨胀。</li>
+    </ul>
+  </details>
+  <details><summary>数据来源与刷新机制</summary>
+    <ul>
+      <li>实时行情 / 规模 / 成交额：<a href="https://qt.gtimg.cn" target="_blank" rel="noopener">腾讯财经 qt.gtimg.cn</a>；日线：<a href="https://web.ifzq.gtimg.cn" target="_blank" rel="noopener">腾讯 web.ifzq.gtimg.cn</a>；历史净值：<a href="https://fundmobapi.eastmoney.com" target="_blank" rel="noopener">天天基金 fundmobapi</a>；指数流通市值：<a href="https://push2.eastmoney.com" target="_blank" rel="noopener">东方财富 push2</a>。</li>
+      <li>本页为纯静态单文件 HTML，所有数据由<b>你的浏览器直连</b>上述公开接口，不经过任何服务器（K线与净值按交易日缓存在本机 localStorage，跨天自动重取）。</li>
+      <li>交易日 9:15–15:10 每 60 秒自动刷新行情；「刷新数据」手动拉行情，「全量刷新」清除缓存重拉全部历史。</li>
+      <li>功能与口径设计参考了「纳指ETF换仓及购买决策台」「美股指数ETF实时对比工具」两个公开分享页的做法，谨致谢意。</li>
+    </ul>
+  </details>
+  <details><summary>风险提示</summary>
+    <p>溢价率是场内价格相对净值的偏离，高溢价买入即在承担额外成本，溢价收敛会直接造成亏损；规模与市值数据存在披露时滞。本页所有数据仅供参考，不构成投资建议。</p>
+  </details>
+</section>
+
+<footer>沪深300 ETF 溢价观察台 · 单文件零依赖 · 数据实时直连 · <span id="footTime"></span></footer>
+</div>
+
+<script>
+'use strict';
+/* ================================================================
+ * 配置：12 只沪深300 ETF（沪 6 / 深 6），颜色槽位按规模名次固定
+ * 槽位 1-8 = 已验证分类色；名次 9-12 = 灰色上下文线（不占槽位）
+ * ================================================================ */
+const FUNDS = [
+  {c:'sh510300', code:'510300', s:'华泰柏瑞', slot:0},
+  {c:'sh510310', code:'510310', s:'易方达',   slot:1},
+  {c:'sh510330', code:'510330', s:'华夏',     slot:2},
+  {c:'sz159919', code:'159919', s:'嘉实',     slot:3},
+  {c:'sh510360', code:'510360', s:'广发',     slot:4},
+  {c:'sz159673', code:'159673', s:'鹏华',     slot:5},
+  {c:'sz159300', code:'159300', s:'富国',     slot:6},
+  {c:'sz159925', code:'159925', s:'南方',     slot:7},
+  {c:'sh510380', code:'510380', s:'国寿',     slot:-1},
+  {c:'sh510390', code:'510390', s:'平安',     slot:-1},
+  {c:'sz159393', code:'159393', s:'万家',     slot:-1},
+  {c:'sh561930', code:'561930', s:'招商',     slot:-1},
+];
+const BYC = Object.fromEntries(FUNDS.map(f=>[f.c,f]));
+const IDX = 'sh000300';
+const WINDOWS = [30,60,120,250];
+const MAXSEL = 6;
+const NDK = 340;                       // 拉取的历史天数（净值/K线）
+const Q_URL  = 'https://qt.gtimg.cn/q=';
+const K_URL  = 'https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=';  // 用法：K_URL+code+',day,,,,'+N（末尾逗号=不复权）
+const NAV_URL= 'https://fundmobapi.eastmoney.com/FundMNewApi/FundMNHisNetList?FCODE=';
+const MC_URL = 'https://push2.eastmoney.com/api/qt/stock/get?secid=1.000300&fields=f43,f58,f60,f116,f117,f169,f170';
+
+/* ---------------- 状态 ---------------- */
+const S = {
+  quotes:{}, idx:null, mc:null,
+  nav:{}, kline:{},                     // c -> [{d,nav}] / [{d,o,c,h,l,v}]（升序）
+  hist:{},                              // c -> [{d,p,live?}]（升序，含今日实时点）
+  byDate:{}, dates:[], medSeries:[],    // 联合日期轴 + 中位序列
+  cur:{}, curMed:null, mad:null,        // 当前溢价 / 中位 / MAD
+  quoteDate:'', navDate:'', mode:'',
+  win:120,
+  sel:new Set(['sh510300','sh510310','sh510330','sz159919']),
+  sortKey:'scale', sortDir:-1,
+  failures:[],
+};
+
+/* ---------------- 工具 ---------------- */
+const $ = s=>document.querySelector(s);
+const median = a=>{ if(!a.length) return null; const b=[...a].sort((x,y)=>x-y); const m=b.length>>1; return b.length%2? b[m] : (b[m-1]+b[m])/2; };
+const fmt = (v,n=2)=> (v==null||isNaN(v))?'--':(+v).toLocaleString('zh-CN',{minimumFractionDigits:n,maximumFractionDigits:n});
+const spct = (v,n=2)=> (v==null||isNaN(v))?'--':((v>0?'+':'')+(+v).toFixed(n));
+const cls = v=> v==null?'flat':(v>0?'up':(v<0?'down':'flat'));
+const slotVar = f=> f.slot>=0? `var(--s${f.slot+1})` : 'var(--sgray)';
+const todayKey = ()=>{ const d=new Date(); return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate(); };
+const pad2 = n=>String(n).padStart(2,'0');
+const fmtD = d=> d.slice(5).replace('-','/');
+const fmtDY= d=> d.slice(2,4)+'/'+d.slice(5,7);
+
+function cacheGet(k){ try{ const v=localStorage.getItem('csi300:'+k); if(!v) return null; const o=JSON.parse(v); return o.day===todayKey()? o.v : null; }catch(e){ return null; } }
+function cacheSet(k,v){ try{ localStorage.setItem('csi300:'+k, JSON.stringify({day:todayKey(), v})); }catch(e){} }
+function cacheClear(){ try{ Object.keys(localStorage).filter(k=>k.startsWith('csi300:')).forEach(k=>localStorage.removeItem(k)); }catch(e){} }
+
+async function fetchText(url){
+  const r = await fetch(url,{cache:'no-store'});
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  return r.text();
+}
+async function fetchGBK(url){
+  const r = await fetch(url,{cache:'no-store'});
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  return new TextDecoder('gbk').decode(await r.arrayBuffer());
+}
+async function fetchJSON(url){ return JSON.parse(await fetchText(url)); }
+
+/* ---------------- 数据获取 ---------------- */
+async function loadQuotes(){
+  const codes = FUNDS.map(f=>f.c).concat(IDX).join(',');
+  const txt = await fetchGBK(Q_URL+codes);
+  const out = {};
+  txt.split(';').forEach(s=>{
+    const m = s.match(/v_(\w+)="([^"]*)"/);
+    if(m) out[m[1]] = m[2].split('~');
+  });
+  if(!out[IDX]) throw new Error('指数行情缺失');
+  S.quotes = out;
+  const q = out[IDX];
+  S.idx = { price:+q[3], prev:+q[4], chg:+q[32], ts:q[30] };
+}
+async function loadIndexMC(){ S.mc = await fetchJSON(MC_URL); if(!S.mc||!S.mc.data) throw new Error('指数市值缺失'); }
+
+async function loadHistory(force){
+  let done=0, total=FUNDS.length*2;
+  // 工作日 19:30 后净值/收盘K线已发布，跳过当日缓存重拉（早晨缓存的净值不含当晚新公布的）
+  const n0=new Date(), evening=(n0.getDay()!==0&&n0.getDay()!==6)&&(n0.getHours()+n0.getMinutes()/60)>=19.5;
+  const one = async f=>{
+    // 净值
+    try{
+      let nav = (force||evening)?null:cacheGet('nav'+f.code);
+      if(!nav || !nav.length){
+        const j = await fetchJSON(NAV_URL+f.code+'&PageIndex=1&PageSize='+NDK+'&deviceid=1&plat=Iphone&product=EFund&version=6.2.8');
+        nav = (j.Datas||[]).map(r=>({d:r.FSRQ, nav:+r.DWJZ})).filter(r=>r.nav>0);
+        if(nav.length) cacheSet('nav'+f.code, nav);
+      }
+      S.nav[f.c]=nav;
+    }catch(e){ S.failures.push(f.s+'净值'); }
+    setStatus(`加载历史数据 ${++done}/${total}…`);
+    // K线
+    try{
+      let k = (force||evening)?null:cacheGet('k'+f.c);
+      if(!k || !k.length){
+        const j = await fetchJSON(K_URL+f.c+',day,,,'+NDK+',');   // param=code,day,,,N,（start/end空、N根、不复权）
+        const d = j.data && j.data[f.c]; const arr = (d && (d.day||d.qfqday)) || [];
+        k = arr.map(a=>({d:a[0], c:+a[2], v:+a[5]}));
+        if(k.length) cacheSet('k'+f.c, k);
+      }
+      S.kline[f.c]=k;
+      if(!k.length) S.failures.push(f.s+'日线为空');
+    }catch(e){ S.failures.push(f.s+'日线'); }
+    setStatus(`加载历史数据 ${++done}/${total}…`);
+  };
+  await Promise.all(FUNDS.map(one));
+}
+
+/* ---------------- 计算 ---------------- */
+function computeAll(){
+  const qd = (S.idx.ts||'').slice(0,8);
+  S.quoteDate = qd? `${qd.slice(0,4)}-${qd.slice(4,6)}-${qd.slice(6,8)}` : '';
+  const idxRatio = (S.idx.price && S.idx.prev)? S.idx.price/S.idx.prev : 1;
+
+  // 每只：历史溢价序列 + 今日实时点
+  S.hist={};
+  let navDateMax='';
+  FUNDS.forEach(f=>{
+    const navs=S.nav[f.c]||[], ks=S.kline[f.c]||[];
+    if(!navs.length||!ks.length) return;
+    const nm = Object.fromEntries(navs.map(n=>[n.d,n.nav]));
+    const h = [];
+    ks.forEach(k=>{ const n=nm[k.d]; if(n) h.push({d:k.d, p:k.c/n-1}); });
+    if(!h.length) return;
+    const last = h[h.length-1], lastNav = navs[0];
+    if(lastNav.d > navDateMax) navDateMax = lastNav.d;
+    const q = S.quotes[f.c];
+    if(!q) return;
+    const price=+q[3];
+    if(S.quoteDate === last.d){                       // 当日净值已公布 → 确认口径
+      S.mode='ok'; last.mode='ok';
+      S.cur[f.c]={prem:last.p, mode:'ok'};
+    }else if(S.quoteDate > last.d && lastNav.d===last.d && price>0){   // 盘中 → 估算
+      S.mode='est';
+      const estNav = lastNav.nav*idxRatio;
+      const p = price/estNav-1;
+      h.push({d:S.quoteDate, p, live:true, mode:'est'});
+      S.cur[f.c]={prem:p, mode:'est', price};
+    }else if(price>0){                                 // 净值落后一天以上：仍按指数折算
+      const estNav = lastNav.nav*idxRatio;
+      const p = price/estNav-1;
+      h.push({d:S.quoteDate, p, live:true, mode:'est2'});
+      S.cur[f.c]={prem:p, mode:'est'};
+    }
+    S.hist[f.c]=h;
+  });
+  S.navDate = navDateMax;
+  S.mode = FUNDS.some(f=>S.cur[f.c]&&S.cur[f.c].mode==='est')? 'est':'ok';
+
+  // 联合日期轴 + 中位数
+  S.byDate={};
+  FUNDS.forEach(f=>{ (S.hist[f.c]||[]).forEach(pt=>{ (S.byDate[pt.d] ||= {})[f.c]=pt; }); });
+  S.dates = Object.keys(S.byDate).sort();
+  S.medSeries = S.dates.map(d=>{
+    const o=S.byDate[d], vals=FUNDS.map(f=>o[f.c]&&o[f.c].p).filter(v=>v!=null);
+    return vals.length>=6? median(vals): null;
+  });
+
+  // 当前中位 / MAD
+  const cur = FUNDS.map(f=>S.cur[f.c]&&S.cur[f.c].prem).filter(v=>v!=null);
+  S.curMed = cur.length? median(cur): null;
+  S.mad = cur.length? median(cur.map(v=>Math.abs(v-S.curMed)))||0 : 0;
+
+  // 分位
+  FUNDS.forEach(f=>{
+    const cu=S.cur[f.c];
+    if(!cu) return;
+    const h=S.hist[f.c]||[];
+    const past = h.filter(pt=>!pt.live).map(pt=>pt.p);
+    cu.pct={};
+    WINDOWS.forEach(w=>{
+      const arr=past.slice(-w);
+      cu.pct[w] = arr.length>=Math.min(w*0.6,20)? arr.filter(v=>v<=cu.prem).length/arr.length*100 : null;
+    });
+  });
+}
+
+/* ---------------- 状态栏 ---------------- */
+function inSession(){
+  const n=new Date(), dw=n.getDay();
+  if(dw===0||dw===6) return false;
+  const m=n.getHours()*60+n.getMinutes();
+  return m>=555 && m<=910;   // 9:15–15:10
+}
+function setStatus(t,err){
+  $('#statusText').textContent=t;
+  const d=$('#statusDot'); d.classList.toggle('live', inSession());
+}
+function renderStatus(){
+  const parts=[];
+  if(S.quoteDate) parts.push(`行情 ${S.quoteDate} ${S.idx&&S.idx.ts? S.idx.ts.slice(8,10)+':'+S.idx.ts.slice(10,12):''}`);
+  if(S.navDate)   parts.push(`净值截至 ${S.navDate}`);
+  parts.push(S.mode==='ok'? '溢价口径：收盘价÷当日净值（已确认）':'溢价口径：现价÷估算净值（盘中估算）');
+  if(S.failures.length) parts.push(`取数失败：${S.failures.join('、')}`);
+  setStatus(parts.join(' · '));
+}
+
+/* ---------------- KPI ---------------- */
+function renderKpis(){
+  const mcD=S.mc&&S.mc.data||{};
+  const fMC=+mcD.f117||null, fTC=+mcD.f116||null;
+  const scales=FUNDS.map(f=>+((S.quotes[f.c]||[])[44])||0);
+  const totalScale=scales.reduce((a,b)=>a+b,0);
+  const ratio=fMC? totalScale*1e8/fMC*100 : null;
+  const prems=FUNDS.map(f=>S.cur[f.c]&&S.cur[f.c].prem).filter(v=>v!=null);
+  const medPrev = S.medSeries.length>=2? S.medSeries[S.medSeries.length-2]:null;
+  const medNow  = S.medSeries.length? S.medSeries[S.medSeries.length-1]:null;
+  let cheapest=null, dearest=null;
+  FUNDS.forEach(f=>{ const cu=S.cur[f.c]; if(!cu) return;
+    if(!cheapest||cu.prem<S.cur[cheapest].prem) cheapest=f.c;
+    if(!dearest ||cu.prem>S.cur[dearest].prem)  dearest =f.c; });
+  const tiles=[
+    {k:'沪深300指数', v:S.idx? fmt(S.idx.price):'--', s: S.idx? `<span class="${cls(S.idx.chg)}">${spct(S.idx.chg)}%</span> · ${S.quoteDate}`:'',
+     sub:`总市值 ${fTC? (fTC/1e12).toFixed(2):'--'} 万亿`},
+    {k:'全场中位溢价', v: medNow!=null? spct(medNow*100)+'%':'--',
+     s: (medNow!=null&&medPrev!=null)? `较上日 <span class="${cls(medNow-medPrev)}">${spct((medNow-medPrev)*100)}pp</span> · 12只ETF`:''},
+    {k:'今日最便宜', v: cheapest? BYC[cheapest].s:'--', s: cheapest? `<span class="down">${spct(S.cur[cheapest].prem*100)}%</span> 溢价`:'', sub: cheapest? BYC[cheapest].code:''},
+    {k:'今日最贵',   v: dearest?  BYC[dearest].s :'--', s: dearest?  `<span class="up">${spct(S.cur[dearest].prem*100)}%</span> 溢价`:'', sub: dearest? BYC[dearest].code:''},
+    {k:'12只ETF合计规模', v: fmt(totalScale,0)+'<small>亿元</small>', s:`第一大 ${BYCScaleTop()} 占 ${totalScale? (Math.max(...scales)/totalScale*100).toFixed(0):'--'}%`},
+    {k:'合计占流通市值', v: ratio!=null? ratio.toFixed(2)+'<small>%</small>':'--',
+     s:`流通市值 ${fMC? (fMC/1e12).toFixed(2):'--'} 万亿 · 场内口径`},
+  ];
+  $('#kpis').innerHTML = tiles.map(t=>`<div class="tile"><div class="k">${t.k}</div><div class="v num">${t.v}</div><div class="s num">${t.s}${t.sub? ' · '+t.sub:''}</div></div>`).join('');
+}
+function BYCScaleTop(){
+  let top=null; FUNDS.forEach(f=>{ const v=+((S.quotes[f.c]||[])[44])||0; if(!top||v>top.v) top={f,v}; });
+  return top? top.f.s:'--';
+}
+
+/* ---------------- 主表 ---------------- */
+const COLS=[
+  {k:'name', t:'基金', l:true},
+  {k:'scale', t:'规模(亿)'},
+  {k:'price', t:'现价'},
+  {k:'chg',  t:'今日涨跌'},
+  {k:'prem', t:'溢价率'},
+  {k:'dev',  t:'偏离vs中位'},
+  {k:'p30',  t:'30日分位'},
+  {k:'p60',  t:'60日分位'},
+  {k:'p120', t:'120日分位'},
+  {k:'amt',  t:'成交额(亿)'},
+];
+function tableRows(){
+  const num=v=>{ if(v==null||v==='') return null; const x=+v; return isNaN(x)?null:x; };
+  return FUNDS.map(f=>{
+    const q=S.quotes[f.c]||[], cu=S.cur[f.c]||{};
+    const scale=num(q[44]), price=num(q[3]), chg=num(q[32]);
+    const amt=q[35]? num(q[35].split('/')[2])/1e8 : null;
+    const dev=(cu.prem!=null&&S.curMed!=null)? (cu.prem-S.curMed)*100 : null;
+    return {f, name:f.s, code:f.code, scale, price, chg,
+      prem: cu.prem!=null? cu.prem*100:null, dev, mode:cu.mode||'',
+      p30:cu.pct? cu.pct[30]:null, p60:cu.pct?cu.pct[60]:null, p120:cu.pct?cu.pct[120]:null, amt};
+  });
+}
+function renderTable(){
+  const rows=tableRows().sort((a,b)=>{
+    const k=S.sortKey;
+    let va=a[k], vb=b[k];
+    if(k==='name'){ va=a.name; vb=b.name; return String(va).localeCompare(String(vb),'zh')*S.sortDir; }
+    va=va==null?-Infinity:va; vb=vb==null?-Infinity:vb;
+    return (va-vb)*S.sortDir || (b.scale-a.scale);
+  });
+  const head = COLS.map(c=>{
+    const on = c.k===S.sortKey? `<span class="arr">${S.sortDir<0?'▼':'▲'}</span>`:'';
+    return `<th class="${c.l?'l':''}" data-k="${c.k}">${c.t}${on}</th>`;
+  }).join('');
+  const body = rows.map(r=>{
+    const f=r.f;
+    const devWash = r.dev!=null && S.mad>0.005 && Math.abs(r.dev)>1.2*S.mad*100 ? (r.dev>0?'wash-up':'wash-down'):'';
+    const pctCell = (p,bar)=> p==null? '<span class="flat">样本不足</span>'
+      : `<span class="${p>=90?'up':(p<=10?'down':'')} num">${Math.round(p)}%</span>${bar?`<span class="pbar"><i style="width:${Math.max(2,Math.min(100,p))}%"></i></span>`:''}`;
+    return `<tr class="fund ${S.sel.has(f.c)?'sel':''}" data-c="${f.c}">
+      <td class="l"><span class="sw" style="background:${slotVar(f)}"></span><span class="fname">${r.name}</span><span class="fcode num">${r.code}</span></td>
+      <td class="num">${fmt(r.scale,0)}</td>
+      <td class="num">${fmt(r.price,3)}</td>
+      <td class="num ${cls(r.chg)}">${r.chg==null?'--':spct(r.chg)+'%'}</td>
+      <td class="num ${cls(r.prem)}">${r.prem==null?'--':spct(r.prem)+'%'}<span class="cellsub">${r.mode==='est'?'盘中估算':'已确认'}</span></td>
+      <td class="num ${cls(r.dev)} ${devWash}">${r.dev==null?'--':spct(r.dev)+'pp'}</td>
+      <td>${pctCell(r.p30,false)}</td>
+      <td>${pctCell(r.p60,true)}</td>
+      <td>${pctCell(r.p120,false)}</td>
+      <td class="num">${fmt(r.amt,1)}</td>
+    </tr>`;
+  }).join('');
+  $('#tbl').innerHTML = `<thead><tr>${head}</tr></thead><tbody>${body}</tbody>`;
+}
+$('#tbl').addEventListener('click', e=>{
+  const th=e.target.closest('th');
+  if(th){ const k=th.dataset.k; if(k==='name') return;
+    if(S.sortKey===k) S.sortDir*=-1; else { S.sortKey=k; S.sortDir=-1; }
+    renderTable(); return;
+  }
+  const tr=e.target.closest('tr.fund');
+  if(tr) toggleSel(tr.dataset.c);
+});
+
+/* ---------------- 曲线图（主图） ---------------- */
+function renderWinSeg(){
+  $('#winSeg').innerHTML = WINDOWS.map(w=>`<button data-w="${w}" class="${S.win===w?'on':''}">${w}日</button>`).join('');
+}
+$('#winSeg').addEventListener('click', e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  S.win=+b.dataset.w; renderWinSeg(); renderBigChart();
+});
+function renderChips(){
+  const chips=[`<span class="chip med" title="12只溢价的中位数，始终显示"><span class="sw"></span>中位数</span>`];
+  FUNDS.forEach(f=>{
+    chips.push(`<span class="chip ${S.sel.has(f.c)?'on':''}" data-c="${f.c}" title="${f.code}">
+      <span class="sw" style="background:${slotVar(f)}"></span>${f.s}</span>`);
+  });
+  $('#chips').innerHTML=chips.join('');
+  $('#selCount').textContent=`已选 ${S.sel.size}/${MAXSEL}`;
+}
+$('#chips').addEventListener('click', e=>{
+  const ch=e.target.closest('.chip'); if(!ch||ch.classList.contains('med')) return;
+  toggleSel(ch.dataset.c);
+});
+function toggleSel(c){
+  if(S.sel.has(c)) S.sel.delete(c);
+  else{
+    if(S.sel.size>=MAXSEL){ flashHint(); return; }
+    S.sel.add(c);
+  }
+  renderChips(); renderBigChart(); renderSparks(); renderTable();
+}
+function flashHint(){
+  const el=$('#selCount'); el.textContent=`最多同时选 ${MAXSEL} 只`;
+  el.style.color='var(--up)'; setTimeout(()=>{ el.style.color=''; renderChips(); },1200);
+}
+
+function niceTicks(lo,hi,n=5){
+  const span=hi-lo||1, raw=span/n, mag=Math.pow(10,Math.floor(Math.log10(raw)));
+  const step=[1,2,2.5,5,10].map(m=>m*mag).find(s=>raw/s<=1)||mag*10;
+  const out=[]; for(let v=Math.ceil(lo/step)*step; v<=hi+1e-9; v+=step) out.push(+v.toFixed(10));
+  return out;
+}
+function buildLines(){
+  // 返回 {dates(n), series:[{f, vals:[…null]}], med:[…]}
+  const dates=S.dates.slice(-S.win);
+  const idxOf=Object.fromEntries(dates.map((d,i)=>[d,i]));
+  const series=[];
+  FUNDS.forEach(f=>{
+    if(!S.sel.has(f.c)) return;
+    const vals=new Array(dates.length).fill(null), live=new Array(dates.length).fill(false);
+    (S.hist[f.c]||[]).forEach(pt=>{ const i=idxOf[pt.d]; if(i!=null){ vals[i]=pt.p*100; live[i]=!!pt.live; } });
+    series.push({f, vals, live});
+  });
+  const med=dates.map((d,i)=>{ const j=S.dates.length-dates.length+i; return S.medSeries[j]!=null? S.medSeries[j]*100:null; });
+  return {dates, series, med};
+}
+function renderBigChart(){
+  const wrap=$('#bigwrap');
+  const old=wrap.querySelector('svg'); if(old) old.remove();
+  const L=buildLines();
+  const W=Math.max(320, wrap.clientWidth), H=390, mL=46, mR=112, mT=14, mB=26;
+  const n=L.dates.length;
+  if(n<2){ wrap.insertAdjacentHTML('beforeend','<div style="color:var(--muted);padding:30px;text-align:center">历史数据不足</div>'); return; }
+  const x=i=> mL + i*(W-mL-mR)/(n-1);
+  let lo=Infinity, hi=-Infinity;
+  L.series.forEach(s=>s.vals.forEach(v=>{ if(v!=null){ lo=Math.min(lo,v); hi=Math.max(hi,v);} }));
+  L.med.forEach(v=>{ if(v!=null){ lo=Math.min(lo,v); hi=Math.max(hi,v);} });
+  if(!isFinite(lo)){ lo=-1; hi=1; }
+  const pad=(hi-lo)*0.12||0.1; lo-=pad; hi+=pad;
+  const y=v=> mT + (1-(v-lo)/(hi-lo))*(H-mT-mB);
+
+  let g='';
+  // 网格与y轴
+  const tk=niceTicks(lo,hi,5);
+  const dec=Math.abs(step2(lo,hi))<0.2? 2:1;
+  tk.forEach(t=>{
+    g+=`<line class="gridline" x1="${mL}" y1="${y(t)}" x2="${W-mR}" y2="${y(t)}"></line>
+        <text class="axis-t num" x="${mL-6}" y="${y(t)+3.5}" text-anchor="end">${t>0?'+':''}${t.toFixed(dec)}%</text>`;
+  });
+  // x轴刻度
+  const tickN=Math.min(7,n), stepT=Math.max(1,Math.floor((n-1)/tickN));
+  const longWin=n>130;
+  for(let i=0;i<n;i+=stepT){
+    const d=L.dates[i];
+    g+=`<text class="axis-t num" x="${x(i)}" y="${H-8}" text-anchor="middle">${longWin? fmtDY(d): fmtD(d)}</text>
+        <line class="gridline" x1="${x(i)}" y1="${mT}" x2="${x(i)}" y2="${H-mB}" stroke-dasharray="2,4"></line>`;
+  }
+  // 零线
+  if(lo<0&&hi>0) g+=`<line x1="${mL}" y1="${y(0)}" x2="${W-mR}" y2="${y(0)}" style="stroke:var(--baseline);stroke-width:1.4"></line>
+    <text class="axis-t" x="${W-mR+4}" y="${y(0)+3.5}">0</text>`;
+  // 中位数
+  let mp='';
+  let started=false;
+  L.med.forEach((v,i)=>{ if(v==null){started=false;return;} mp+=(started?'L':'M')+x(i).toFixed(1)+','+y(v).toFixed(1)+' '; started=true; });
+  if(mp) g+=`<path d="${mp}" fill="none" style="stroke:var(--ink);stroke-width:2.4" opacity=".92"></path>`;
+  // 各基金线
+  L.series.forEach(s=>{
+    let p='', st=false, lastIdx=-1;
+    s.vals.forEach((v,i)=>{
+      if(v==null){ st=false; return; }
+      p+=(st?'L':'M')+x(i).toFixed(1)+','+y(v).toFixed(1)+' '; st=true; lastIdx=i;
+    });
+    const col=slotVar(s.f);
+    if(p) g+=`<path d="${p}" fill="none" style="stroke:${col};stroke-width:2" ${s.f.slot<0?'stroke-dasharray="5,3"':''}></path>`;
+    if(lastIdx>=0){
+      const v=s.vals[lastIdx];
+      if(s.live[lastIdx]) g+=`<circle cx="${x(lastIdx)}" cy="${y(v)}" r="4" fill="var(--surface)" stroke="${col}" stroke-width="2"></circle>`;
+      else g+=`<circle cx="${x(lastIdx)}" cy="${y(v)}" r="3" fill="${col}"></circle>`;
+      s._end={i:lastIdx, v, y:y(v), col, name:s.f.s, dashed:s.f.slot<0};
+    }
+  });
+  // 线端直接标签（避让）
+  const labels=[];
+  if(L.med[n-1]!=null) labels.push({name:'中位', v:L.med[n-1], y:y(L.med[n-1]), col:'var(--ink)', i:n-1, med:true});
+  L.series.forEach(s=>{ if(s._end) labels.push(s._end); });
+  labels.sort((a,b)=>a.y-b.y);
+  for(let i=1;i<labels.length;i++) if(labels[i].y-labels[i-1].y<13) labels[i].y=labels[i-1].y+13;
+  labels.forEach(lb=>{
+    if(lb.v==null) return;
+    const lx=x(lb.i);
+    g+=`<circle cx="${lx+4}" cy="${lb.y}" r="2.6" fill="${lb.col}"></circle>
+        <text x="${lx+10}" y="${lb.y+3.5}" style="fill:var(--ink2);font-size:10.5px">${lb.name}</text>
+        <text x="${lx+10}" y="${lb.y+14.5}" class="num" style="fill:var(--ink);font-size:10.5px;font-weight:700">${spct(lb.v)}%</text>`;
+  });
+  // 悬停层
+  g+=`<rect id="hitrect" x="${mL}" y="${mT}" width="${W-mL-mR}" height="${H-mT-mB}" fill="transparent"></rect>
+      <line id="xhair" y1="${mT}" y2="${H-mB}" style="stroke:var(--baseline);stroke-width:1" visibility="hidden"></line>
+      <g id="xhdots" visibility="hidden"></g>`;
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`); svg.setAttribute('width',W); svg.setAttribute('height',H);
+  svg.innerHTML=g; wrap.appendChild(svg);
+
+  // ---- 交互 ----
+  const tip=$('#bigtip'), hit=svg.querySelector('#hitrect'), xh=svg.querySelector('#xhair'), xg=svg.querySelector('#xhdots');
+  const pts=[];
+  function onMove(ev){
+    const r=svg.getBoundingClientRect();
+    const px=(ev.clientX-r.left)*(W/r.width);
+    if(px<mL||px>W-mR){ onLeave(); return; }
+    const i=Math.max(0,Math.min(n-1,Math.round((px-mL)/((W-mL-mR)/(n-1)))));
+    const cx=x(i);
+    xh.setAttribute('x1',cx); xh.setAttribute('x2',cx); xh.setAttribute('visibility','visible');
+    let dots='', rows=[];
+    L.series.forEach(s=>{
+      const v=s.vals[i]; if(v==null) return;
+      dots+=`<circle cx="${cx}" cy="${y(v)}" r="4" fill="${slotVar(s.f)}" stroke="var(--surface)" stroke-width="1.5"></circle>`;
+      rows.push({n:s.f.s, v, live:s.live[i], col:slotVar(s.f)});
+    });
+    if(L.med[i]!=null){
+      dots+=`<circle cx="${cx}" cy="${y(L.med[i])}" r="4" fill="var(--ink)" stroke="var(--surface)" stroke-width="1.5"></circle>`;
+      rows.unshift({n:'12只中位', v:L.med[i], col:'var(--ink)', med:true});
+    }
+    xg.innerHTML=dots; xg.setAttribute('visibility','visible');
+    rows.sort((a,b)=> (b.med?1e9:b.v)-(a.med?1e9:a.v));
+    tip.innerHTML=`<div class="tt-date num">${L.dates[i]}</div>`+rows.map(r=>
+      `<div class="tt-row"><span class="n"><span class="sw" style="background:${r.col}"></span>${r.n}</span>
+       <span class="val num ${cls(r.v)}">${spct(r.v)}%${r.live?' <span style="font-weight:400;font-size:10px;color:var(--muted)">估</span>':''}</span></div>`).join('');
+    tip.style.display='block';
+    const wr=wrap.getBoundingClientRect(), tr=svg.getBoundingClientRect();
+    let tx=ev.clientX-wr.left+14; if(tx+tip.offsetWidth>wr.width-4) tx=ev.clientX-wr.left-tip.offsetWidth-10;
+    tip.style.left=tx+'px'; tip.style.top=Math.max(4,ev.clientY-wr.top-20)+'px';
+  }
+  function onLeave(){ tip.style.display='none'; xh.setAttribute('visibility','hidden'); xg.setAttribute('visibility','hidden'); }
+  hit.addEventListener('mousemove',onMove);
+  hit.addEventListener('mouseleave',onLeave);
+}
+function step2(lo,hi){ const s=niceTicks(lo,hi,5); return s.length>1? s[1]-s[0]: (hi-lo)/5; }
+
+/* ---------------- 小倍数图 ---------------- */
+function renderSparks(){
+  const dates=S.dates.slice(-120);
+  const idxOf=Object.fromEntries(dates.map((d,i)=>[d,i]));
+  const med=dates.map((d,i)=>{ const j=S.dates.length-dates.length+i; return S.medSeries[j]!=null? S.medSeries[j]*100:null; });
+  const w=220,h=58,mL=3,mR=3,mT=5,mB=3;
+  $('#sparks').innerHTML = FUNDS.map(f=>{
+    const hst=S.hist[f.c]||[];
+    const vals=new Array(dates.length).fill(null);
+    hst.forEach(pt=>{ const i=idxOf[pt.d]; if(i!=null) vals[i]=pt.p*100; });
+    const vs=vals.filter(v=>v!=null);
+    if(!vs.length) return `<div class="spcard" data-c="${f.c}"><div class="hd"><span class="nm">${f.s}</span><span class="pv flat">无数据</span></div></div>`;
+    let lo=Math.min(...vs,...med.filter(v=>v!=null)), hi=Math.max(...vs,...med.filter(v=>v!=null));
+    const pad=(hi-lo)*0.15||0.1; lo-=pad; hi+=pad;
+    const x=i=> mL+i*(w-mL-mR)/Math.max(1,dates.length-1), y=v=> mT+(1-(v-lo)/(hi-lo))*(h-mT-mB);
+    let p='',st=false,lp='';
+    vals.forEach((v,i)=>{ if(v==null){st=false;return;} p+=(st?'L':'M')+x(i).toFixed(1)+','+y(v).toFixed(1)+' '; st=true; lp=v; });
+    let mp='',mst=false;
+    med.forEach((v,i)=>{ if(v==null){mst=false;return;} mp+=(mst?'L':'M')+x(i).toFixed(1)+','+y(v).toFixed(1)+' '; mst=true; });
+    const cu=S.cur[f.c];
+    const last60=vals.slice(-60).filter(v=>v!=null);
+    const pct=cu&&cu.pct&&cu.pct[60]!=null? Math.round(cu.pct[60]):null;
+    const zero = lo<0&&hi>0? `<line x1="${mL}" y1="${y(0)}" x2="${w-mR}" y2="${y(0)}" style="stroke:var(--grid);stroke-width:1" stroke-dasharray="2,3"></line>`:'';
+    return `<div class="spcard ${S.sel.has(f.c)?'sel':''}" data-c="${f.c}" title="点击在主图中${S.sel.has(f.c)?'移出':'加入'}">
+      <div class="hd"><span class="sw" style="background:${slotVar(f)}"></span><span class="nm">${f.s}</span><span class="pv num ${cls(lp)}">${spct(lp)}%</span></div>
+      <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" style="width:100%;height:52px;display:block;margin-top:2px">
+        ${zero}
+        <path d="${mp}" fill="none" style="stroke:var(--muted);stroke-width:1.3" vector-effect="non-scaling-stroke" opacity=".75"></path>
+        <path d="${p}" fill="none" style="stroke:var(--bar1);stroke-width:2" vector-effect="non-scaling-stroke"></path>
+      </svg>
+      <div class="ft num"><span>60日 ${spct(Math.min(...last60))}~${spct(Math.max(...last60))}%</span><span>${pct!=null? '分位'+pct+'%':'样本不足'}</span></div>
+    </div>`;
+  }).join('');
+}
+$('#sparks').addEventListener('click', e=>{
+  const c=e.target.closest('.spcard'); if(c) toggleSel(c.dataset.c);
+});
+
+/* ---------------- 占比条形图 ---------------- */
+function renderMC(){
+  const mcD=(S.mc&&S.mc.data)||{};
+  const fMC=+mcD.f117||0, fTC=+mcD.f116||0;
+  const rows=FUNDS.map(f=>{
+    const scale=+((S.quotes[f.c]||[])[44])||0;
+    return {f, scale, ratio: fMC? scale*1e8/fMC*100:null};
+  }).sort((a,b)=>b.scale-a.scale);
+  const total=rows.reduce((a,b)=>a+b.scale,0);
+  const totRatio=fMC? total*1e8/fMC*100:null;
+  $('#mcstats').innerHTML=[
+    {k:'沪深300 流通市值', v:fMC? (fMC/1e12).toFixed(2):'--', u:'万亿元', s:'总市值 '+(fTC?(fTC/1e12).toFixed(2):'--')+' 万亿'},
+    {k:'12只ETF 合计规模', v:fmt(total,0), u:'亿元', s:`第一大 ${rows[0].f.s} ${fmt(rows[0].scale,0)} 亿`},
+    {k:'合计占流通市值', v:totRatio!=null? totRatio.toFixed(2):'--', u:'%', s:'场内ETF口径 · 实时'},
+    {k:'第一大占比', v:rows[0].ratio!=null? rows[0].ratio.toFixed(2):'--', u:'%', s:rows[0].f.s+' '+rows[0].f.code},
+  ].map(t=>`<div class="tile"><div class="k">${t.k}</div><div class="v num">${t.v}<small>${t.u}</small></div><div class="s num">${t.s}</div></div>`).join('');
+
+  // 条形图
+  const wrap=$('#barwrap');
+  const old=wrap.querySelector('svg'); if(old) old.remove();
+  const W=Math.max(320,wrap.clientWidth);
+  const nmW=74, valW=150, gap=12, barH=20, mT=6, mB=26;
+  const H=mT+mB+rows.length*(barH+gap);
+  const mL=nmW+8, mR=valW+10;
+  const maxV=Math.max(...rows.map(r=>r.scale))*1.04||1;
+  const x=v=> mL+v/maxV*(W-mL-mR);
+  let g='';
+  niceTicks(0,maxV,5).forEach(t=>{
+    if(t<=0) return;
+    g+=`<line class="gridline" x1="${x(t)}" y1="${mT}" x2="${x(t)}" y2="${H-mB}"></line>
+        <text class="axis-t num" x="${x(t)}" y="${H-8}" text-anchor="middle">${t>=1000? (t/1000).toFixed(1)+'k': Math.round(t)}</text>`;
+  });
+  g+=`<line class="baseline" x1="${mL}" y1="${mT}" x2="${mL}" y2="${H-mB}"></line>`;
+  rows.forEach((r,i)=>{
+    const cy=mT+i*(barH+gap);
+    const bw=Math.max(2, x(r.scale)-mL);
+    g+=`<text x="${mL-8}" y="${cy+barH/2+4}" text-anchor="end" style="fill:var(--ink2);font-size:11.5px">${r.f.s}</text>
+        <rect x="${mL}" y="${cy}" width="${bw}" height="${barH}" rx="4" fill="var(--bar1)" data-i="${i}" style="cursor:default">
+          <title>${r.f.s} ${r.f.code}：规模 ${fmt(r.scale,1)} 亿元 · 占流通市值 ${r.ratio!=null? r.ratio.toFixed(3)+'%':'--'}</title>
+        </rect>
+        <text x="${x(r.scale)+8}" y="${cy+barH/2-1}" class="num" style="fill:var(--ink);font-size:11.5px;font-weight:600">${fmt(r.scale,0)} 亿</text>
+        <text x="${x(r.scale)+8}" y="${cy+barH/2+11}" class="num" style="fill:var(--muted);font-size:10.5px">占流通市值 ${r.ratio!=null? r.ratio.toFixed(3)+'%':'--'}</text>`;
+  });
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`); svg.setAttribute('width',W); svg.setAttribute('height',H);
+  svg.innerHTML=g; wrap.appendChild(svg);
+}
+
+/* ---------------- 主题 ---------------- */
+const THEMES=['auto','light','dark'];
+$('#themeBtn').addEventListener('click',()=>{
+  const cur=document.documentElement.dataset.theme||'auto';
+  document.documentElement.dataset.theme=THEMES[(THEMES.indexOf(cur)+1)%THEMES.length];
+});
+
+/* ---------------- 主流程 ---------------- */
+async function loadAll(force){
+  try{
+    setStatus('拉取实时行情…');
+    await Promise.all([loadQuotes(), loadIndexMC()]);
+    await loadHistory(force);
+    computeAll();
+    renderStatus(); renderKpis(); renderTable(); renderWinSeg(); renderChips();
+    renderBigChart(); renderSparks(); renderMC();
+    $('#footTime').textContent='更新于 '+new Date().toLocaleString('zh-CN',{hour12:false});
+  }catch(e){
+    setStatus('加载失败：'+e.message+'（接口可能限流，请稍后点「刷新数据」重试）');
+  }
+}
+$('#refreshBtn').addEventListener('click',()=>loadAll(false));
+let forceArmed=false;
+$('#refreshBtn').addEventListener('dblclick',()=>{ cacheClear(); loadAll(true); });
+$('#refreshBtn').title='单击：刷新行情与今日数据；双击：清缓存全量刷新';
+
+let resizeT;
+window.addEventListener('resize',()=>{ clearTimeout(resizeT); resizeT=setTimeout(()=>{ renderBigChart(); renderMC(); },160); });
+
+// 盘中每 60s 自动刷新（只拉行情，历史用当日缓存）
+setInterval(()=>{
+  if(!inSession() || !S.idx) return;
+  Promise.all([loadQuotes(), loadIndexMC()])
+    .then(()=>{ computeAll(); renderStatus(); renderKpis(); renderTable(); renderBigChart(); renderMC(); })
+    .catch(()=>{});
+},60000);
+
+loadAll(false);
+</script>
+</body>
+</html>
