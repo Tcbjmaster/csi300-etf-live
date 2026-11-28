@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="auto">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>沪深300 国家队ETF占比监控台 · 510300+510310+510330+159919 占流通市值比例</title>
+<meta name="description" content="四只沪深300 ETF（华泰柏瑞510300/易方达510310/华夏510330/嘉实159919）合计规模占沪深300流通市值的每日比例曲线，交易所官方份额×当日净值口径，每日自动更新。">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📊</text></svg>">
+<style>
+/* ============ 设计令牌（与溢价观察台同系，已验证调色板） ============ */
+:root{
+  color-scheme: light;
+  --page:#f9f9f7; --surface:#fcfcfb; --surface2:#f4f3f0;
+  --ink:#0b0b0b; --ink2:#52514e; --muted:#898781;
+  --grid:#e1e0d9; --baseline:#c3c2b7; --ring:rgba(11,11,11,.10);
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100;
+  --up:#c03434; --down:#0c7a2e;
+  --accent:#2a78d6;
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --page:#0d0d0d; --surface:#1a1a19; --surface2:#222221;
+  --ink:#f0efec; --ink2:#c3c2b7; --muted:#898781;
+  --grid:#2c2c2a; --baseline:#383835; --ring:rgba(255,255,255,.10);
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500;
+  --up:#e66767; --down:#2fbf71;
+}
+*{box-sizing:border-box}
+body{margin:0; background:var(--page); color:var(--ink);
+  font:14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
+  -webkit-font-smoothing:antialiased}
+.wrap{max-width:1080px; margin:0 auto; padding:20px 18px 40px}
+a{color:var(--accent)}
+h1{font-size:21px; margin:0 0 2px; letter-spacing:.2px}
+h1 .beta{font-size:11px; font-weight:500; color:var(--muted); margin-left:8px; vertical-align:2px; border:1px solid var(--ring); border-radius:99px; padding:2px 8px}
+.sub{font-size:12.5px; color:var(--muted)}
+header.top{display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:12px; flex-wrap:wrap}
+.topbtns{display:flex; gap:8px}
+button{border:1px solid var(--ring); background:var(--surface); color:var(--ink); border-radius:8px; padding:5px 12px; font-size:12.5px; cursor:pointer}
+button.primary{background:var(--accent); border-color:var(--accent); color:#fff}
+button:hover{border-color:var(--baseline)}
+#status{font-size:12px; color:var(--muted); margin-bottom:10px}
+#status .dot{display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--down); margin-right:5px; vertical-align:1px}
+#status .dot.warn{background:var(--s4)} #status .dot.err{background:var(--up)}
+.kpis{display:grid; grid-template-columns:repeat(auto-fit,minmax(155px,1fr)); gap:10px; margin-bottom:16px}
+.tile{background:var(--surface); border:1px solid var(--ring); border-radius:11px; padding:11px 13px 9px}
+.tile .k{font-size:11.5px; color:var(--muted)}
+.tile .v{font-size:23px; font-weight:700; letter-spacing:.3px; margin-top:1px}
+.tile .v small{font-size:12px; font-weight:500; color:var(--ink2); margin-left:2px}
+.tile .s{font-size:11px; color:var(--muted); margin-top:2px}
+.tile.hero{grid-column:span 2; border-color:var(--baseline)}
+section{margin-top:26px}
+h2{font-size:15px; margin:0 0 6px}
+.hint{font-size:12.5px; color:var(--ink2); margin-bottom:10px}
+.filterrow{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px}
+.seg{display:inline-flex; border:1px solid var(--ring); border-radius:8px; overflow:hidden}
+.seg button{border:0; border-radius:0; padding:4px 12px; font-size:12.5px; background:var(--surface)}
+.seg button.on{background:var(--accent); color:#fff}
+.chips{display:flex; flex-wrap:wrap; gap:6px}
+.chip{display:inline-flex; align-items:center; gap:6px; border:1px solid var(--ring); border-radius:999px;
+  padding:3px 11px; font-size:12.5px; cursor:pointer; background:var(--surface); color:var(--ink2)}
+.chip .sw{width:9px; height:9px; border-radius:50%; margin:0}
+.chip.on{color:var(--ink); border-color:var(--baseline); background:var(--surface2); font-weight:600}
+.chiphint{font-size:11.5px; color:var(--muted)}
+.chartwrap{position:relative; margin-top:6px}
+.chartwrap svg{display:block; width:100%; height:auto}
+.tooltip{position:absolute; pointer-events:none; background:var(--surface); border:1px solid var(--ring);
+  border-radius:9px; padding:8px 10px; font-size:12px; box-shadow:0 4px 16px rgba(0,0,0,.12); min-width:190px; display:none; z-index:5}
+.tooltip .tt-date{font-weight:700; margin-bottom:4px}
+.tooltip .tt-row{display:flex; align-items:center; gap:6px; justify-content:space-between}
+.tooltip .tt-row .n{color:var(--ink2); display:flex; align-items:center; gap:5px}
+.tooltip .tt-row .n i{width:8px; height:8px; border-radius:2px; display:inline-block}
+.tooltip .tt-row .val{font-weight:600}
+.tooltip .tt-sum{border-top:1px solid var(--grid); margin-top:4px; padding-top:4px}
+.axis-t{fill:var(--muted); font-size:10.5px}
+.gridline{stroke:var(--grid); stroke-width:1}
+.eventline{stroke:var(--baseline); stroke-width:1; stroke-dasharray:3,4}
+.eventlab{fill:var(--muted); font-size:10px}
+.tblwrap{overflow-x:auto}
+table{border-collapse:collapse; width:100%; font-size:12.5px}
+th{font-size:11.5px; color:var(--muted); font-weight:600; text-align:right; padding:6px 8px; border-bottom:1px solid var(--baseline); white-space:nowrap}
+td{text-align:right; padding:5px 8px; border-bottom:1px solid var(--grid); white-space:nowrap; font-variant-numeric:tabular-nums}
+th:first-child, td:first-child{text-align:left}
+tr:hover td{background:var(--surface2)}
+.pos{color:var(--up)} .neg{color:var(--down)}
+details{border:1px solid var(--ring); border-radius:10px; padding:9px 13px; margin-top:8px; background:var(--surface)}
+summary{cursor:pointer; font-weight:600; font-size:13px}
+details p, details li{font-size:12.8px; color:var(--ink2); margin-top:6px}
+details ul{padding-left:20px; margin:6px 0}
+.note{font-size:12px; color:var(--muted); margin-top:10px}
+footer{color:var(--muted); font-size:12px; text-align:center; margin-top:8px}
+.navline{font-size:12.5px; margin-top:2px}
+@media (max-width:640px){
+  h1{font-size:18px}
+  .tile .v{font-size:19px}
+  .tile.hero{grid-column:span 2}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <div>
+    <h1>沪深300 国家队ETF占比监控台<span class="beta">每日自动更新</span></h1>
+    <div class="sub">510300 华泰柏瑞 + 510310 易方达 + 510330 华夏 + 159919 嘉实 · 合计规模 ÷ 沪深300流通市值</div>
+    <div class="navline">配套页：<a href="./index.html">12只沪深300 ETF 溢价观察台 →</a></div>
+  </div>
+  <div class="topbtns">
+    <button id="themeBtn" title="切换主题">🌓 主题</button>
+    <button id="refreshBtn" class="primary">↻ 刷新</button>
+  </div>
+</header>
+
+<div id="status"><span><span class="dot" id="statusDot"></span><span id="statusText">正在加载数据…</span></span></div>
+
+<div class="kpis" id="kpis"></div>
+
+<section>
+  <h2>① 合计占比 · 历史曲线</h2>
+  <div class="hint">四只 ETF 当日合计资产净值（份额 × 单位净值）÷ 沪深300成分股流通市值合计。份额取<b>交易所官方日频数据</b>（沪市三只为上交所每日披露、159919 为深交所/行情口径），流通市值历史段由指数点位按最新锚点反推（近似，误差 &lt;2%/年）。末端空心圆 = 今日盘中实时点。</div>
+  <div class="filterrow">
+    <span class="chiphint">窗口</span>
+    <div class="seg" id="winSeg"></div>
+    <span class="chiphint" style="margin-left:6px">峰值统计</span>
+    <span class="chiphint" id="peakStat"></span>
+  </div>
+  <div class="chartwrap" id="bigwrap">
+    <div class="tooltip" id="bigtip"></div>
+  </div>
+</section>
+
+<section>
+  <h2>② 结构 · 四只各自占比（堆叠）</h2>
+  <div class="hint">同一分母下每只 ETF 各自贡献的占比，堆叠总高等于①的合计占比。看「谁在买、谁在卖」：2024 年初救市四只同步膨胀；减仓期则能分辨撤退顺序。</div>
+  <div class="filterrow">
+    <div class="chips" id="fundChips"></div>
+    <span class="chiphint">点击图例显隐单只（堆叠图至少保留 1 只）</span>
+  </div>
+  <div class="chartwrap" id="stackwrap">
+    <div class="tooltip" id="stacktip"></div>
+  </div>
+</section>
+
+<section>
+  <h2>③ 近 20 个交易日明细</h2>
+  <div class="tblwrap"><table id="tbl"></table></div>
+</section>
+
+<section>
+  <h2>口径 · 数据来源 · 更新机制</h2>
+  <details open><summary>占比的口径</summary>
+    <ul>
+      <li><b>分子</b>：四只 ETF 当日资产净值合计 = 当日基金份额 × 当日单位净值（天天基金）。份额为交易所官方日频口径：沪市三只取上交所每日 ETF 份额披露（<i>COMMON_SSE_ZQPZ_ETFZL_XXPL_ETFGM</i>），159919 深市取交易所/行情份额（腾讯规模 ÷ 现价反推，与官方披露核对一致）。</li>
+      <li><b>分母</b>：沪深300指数成分股流通市值合计（东方财富 f117）。自 2026-11-27 起每日记录真实快照；更早历史按「最新锚点 × 当日指数点位比例」反推——指数点位与流通市值同除数缩放，成分调整与除数变动会引入少量近似误差（年化 &lt;2%），趋势与拐点可靠。</li>
+      <li><b>未计入</b>：其余 8 只同类沪深300 ETF、场外联接基金、指数增强、雪球结构。本页专盯这四只「国家队」主力品种。</li>
+      <li><b>读法</b>：占比上行 = 四只 ETF 净申购（或净值相对指数走强）快于筹码扩速，常出现于大级别增持/救市周期；占比回落需先分辨是份额净赎回还是流通市值膨胀。</li>
+    </ul>
+  </details>
+  <details><summary>更新机制</summary>
+    <ul>
+      <li>历史数据文件 <code>data/ratio_daily.json</code> 随本仓库发布，由本地脚本每个交易日 20:35 自动抓取当日份额/净值/流通市值后重建并推送（GitHub Pages 随 push 即时生效）。</li>
+      <li>页面打开时额外<b>直连</b>腾讯行情与东方财富接口拉取实时点：若当日为交易日且数据文件尚未更新到当日，曲线末端以空心圆追加「盘中实时」值（现价口径，与收盘净值口径有微小差异）；数据文件已含当日后不再叠加。</li>
+      <li>所有行情请求由浏览器直连公开接口完成，本页为纯静态单文件，无服务器、无埋点。</li>
+    </ul>
+  </details>
+  <details><summary>数据来源</summary>
+    <ul>
+      <li>上交所 ETF 每日份额：<a href="http://www.sse.com.cn" target="_blank" rel="noopener">query.sse.com.cn</a>；ETF 行情与规模：<a href="https://qt.gtimg.cn" target="_blank" rel="noopener">腾讯 qt.gtimg.cn</a>；单位净值：<a href="https://fundmobapi.eastmoney.com" target="_blank" rel="noopener">天天基金</a>；指数点位与流通市值：<a href="https://push2.eastmoney.com" target="_blank" rel="noopener">东方财富 push2</a>。</li>
+      <li>历史曲线起点 2020-12-15。159919 在 2026-11 之前的深交所日频缺档期为季度阶梯估算（页内该段为近似），后续版本将回填为日频真值。</li>
+    </ul>
+  </details>
+  <div class="note" id="dataNote"></div>
+</section>
+
+<footer>沪深300 国家队ETF占比监控台 · 数据仅供研究参考，不构成投资建议</footer>
+</div>
+
+<script>
+'use strict';
+/* ================= 基础 ================= */
+const $=s=>document.querySelector(s);
+const CODES=['510300','510310','510330','159919'];
+const META={ '510300':{n:'华泰柏瑞', c:'var(--s1)'}, '510310':{n:'易方达', c:'var(--s2)'},
+             '510330':{n:'华夏', c:'var(--s3)'}, '159919':{n:'嘉实', c:'var(--s4)'} };
+const fmt=(x,d=0)=>x==null?'--':Number(x).toLocaleString('zh-CN',{minimumFractionDigits:d,maximumFractionDigits:d});
+const pct=(x,d=2)=>x==null?'--':x.toFixed(d)+'%';
+let DATA=null, WIN='all', showFunds=new Set(CODES);
+
+/* ================= 主题 ================= */
+const themeBtn=$('#themeBtn');
+function applyTheme(t){document.documentElement.dataset.theme=t; localStorage.setItem('ratio-theme',t);}
+applyTheme(localStorage.getItem('ratio-theme') || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
+themeBtn.onclick=()=>applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
+
+/* ================= 状态 ================= */
+function setStatus(txt, cls=''){ $('#statusText').textContent=txt; $('#statusDot').className='dot '+cls; }
+
+/* ================= 数据加载 ================= */
+async function loadData(){
+  const r=await fetch('./data/ratio_daily.json?ts='+Date.now(), {cache:'no-store'});
+  if(!r.ok) throw new Error('data json '+r.status);
+  return r.json();
+}
+async function livePoint(){
+  /* 今日实时点: 腾讯规模(亿) + 东财流通市值; 仅当腾讯行情时间戳为今天时有效 */
+  try{
+    const [ab, em] = await Promise.all([
+      fetch('https://qt.gtimg.cn/q=sh510300,sh510310,sh510330,sz159919').then(r=>r.arrayBuffer()),
+      fetch('https://push2.eastmoney.com/api/qt/stock/get?secid=1.000300&fields=f86,f117').then(r=>r.json())
+    ]);
+    const txt=new TextDecoder('gbk').decode(ab);
+    const m={}, now=new Date();
+    let ok=true;
+    txt.split(';').forEach(seg=>{
+      const p=seg.split('~');
+      if(p.length<50) return;
+      const code=p[2], ts=p[30];
+      const today=now.getFullYear()+String(now.getMonth()+1).padStart(2,'0')+String(now.getDate()).padStart(2,'0');
+      if(ts.slice(0,8)!==today) ok=false;             // 非交易日或数据未更新
+      m[code]=[parseFloat(p[44]), parseFloat(p[3])];
+    });
+    const f117=em?.data?.f117;
+    if(!ok || !f117 || !Object.keys(m).length) return null;
+    const mv=CODES.map(c=>m[c]&&m[c][0]>0? +m[c][0].toFixed(1): null);
+    if(mv.some(v=>v==null)) return null;
+    const d=now.toISOString().slice(0,10);
+    return { d, m:mv, mc:+(f117/1e8).toFixed(1), r:+(mv.reduce((a,b)=>a+b,0)/(f117/1e8)*100).toFixed(4), live:true };
+  }catch(e){ return null; }
+}
+
+/* ================= KPI ================= */
+function renderKPIs(){
+  const s=DATA.series.filter(x=>x.r!=null);
+  const last=s[s.length-1], prev=s[s.length-2]||{};
+  const dr=last.r-(prev.r??last.r);
+  const peak=s.reduce((a,b)=>b.r>a.r?b:a, s[0]);
+  const tiles=[
+    {k:'当前合计占比', v:pct(last.r,3), hero:1,
+     s:`${last.d} · 较上日 ${dr>=0?'+':''}${(dr*100).toFixed(1)} bp ${dr>=0?'▲':'▼'}`},
+    {k:'四只合计规模', v:fmt(last.m.reduce((a,b)=>a+(b||0),0),0), u:'亿元',
+     s:CODES.map(c=>META[c].n+' '+fmt(last.m[CODES.indexOf(c)],0)).join(' · ')},
+    {k:'沪深300 流通市值', v:fmt(last.mc/1e4,2), u:'万亿',
+     s:'总市值口径未计 · 东财 f117'},
+    {k:'区间峰值占比', v:pct(peak.r,3), s:`${peak.d} · 当前距峰值 ${(last.r/peak.r*100-100).toFixed(1)}%`},
+  ];
+  $('#kpis').innerHTML=tiles.map(t=>`<div class="tile${t.hero?' hero':''}">
+    <div class="k">${t.k}</div><div class="v">${t.v}<small>${t.u||''}</small></div><div class="s">${t.s}</div></div>`).join('');
+}
+
+/* ================= 主图: 合计占比曲线 ================= */
+function windowSeries(){
+  const s=DATA.series.filter(x=>x.r!=null);
+  if(WIN==='all') return s;
+  const n={y1:250, y2:500, y3:750}[WIN]||s.length;
+  return s.slice(-n);
+}
+function niceTicks(min,max,n=5){
+  const span=max-min||1, step0=span/n, mag=Math.pow(10,Math.floor(Math.log10(step0)));
+  const step=[1,2,2.5,5,10].map(m=>m*mag).find(v=>v>=step0)||mag*10;
+  const lo=Math.floor(min/step)*step, hi=Math.ceil(max/step)*step, out=[];
+  for(let v=lo;v<=hi+1e-9;v+=step) out.push(+v.toFixed(6));
+  return out;
+}
+const EVENTS=[ /* 参考事件线(主图) */
+  {d:'2024-01-22', t:'2024年初救市'},{d:'2024-09-24', t:'9·24行情'},{d:'2025-04-08', t:'对等关税冲击'},
+];
+function renderBig(){
+  const s=windowSeries();
+  const W=920,H=330,L=52,R=16,T=16,B=26;
+  const xs=(i)=>L+(W-L-R)*i/(s.length-1);
+  const rs=s.map(x=>x.r);
+  const yMin=Math.min(...rs), yMax=Math.max(...rs);
+  const pad=(yMax-yMin)*0.12||0.05;
+  const ys=v=>T+(H-T-B)*(1-(v-(yMin-pad))/((yMax+pad)-(yMin-pad)));
+  let g='';
+  niceTicks(yMin-pad,yMax+pad,5).forEach(v=>{
+    if(v<(yMin-pad)-1e-9||v>(yMax+pad)+1e-9) return;
+    g+=`<line class="gridline" x1="${L}" x2="${W-R}" y1="${ys(v)}" y2="${ys(v)}"></line>
+        <text class="axis-t" x="${L-6}" y="${ys(v)+3.5}" text-anchor="end">${v.toFixed(2)}%</text>`;
+  });
+  /* x 轴: 等距刻度按月份 */
+  const ticksIdx=[]; let lastYm='';
+  s.forEach((x,i)=>{const ym=x.d.slice(0,7); if(ym!==lastYm){lastYm=ym; ticksIdx.push(i);}});
+  const every=Math.max(1,Math.ceil(ticksIdx.length/10));
+  ticksIdx.filter((_,j)=>j%every===0).forEach(i=>{
+    g+=`<text class="axis-t" x="${xs(i)}" y="${H-8}" text-anchor="middle">${s[i].d.slice(0,7).replace('-','/')}</text>`;
+  });
+  /* 事件线 */
+  EVENTS.forEach(ev=>{
+    const i=s.findIndex(x=>x.d>=ev.d); if(i<1) return;
+    const x=xs(i);
+    g+=`<line class="eventline" x1="${x}" x2="${x}" y1="${T+4}" y2="${H-B}"></line>
+        <text class="eventlab" x="${x+4}" y="${T+12}">${ev.t}</text>`;
+  });
+  /* 面积+主线 */
+  let dArea=`M${xs(0)},${ys(s[0].r)}`;
+  s.forEach((x,i)=>{ if(i) dArea+=` L${xs(i)},${ys(x.r)}`; });
+  dArea+=` L${xs(s.length-1)},${H-B} L${xs(0)},${H-B} Z`;
+  const dLine=s.map((x,i)=>(i?'L':'M')+xs(i)+','+ys(x.r)).join(' ');
+  g+=`<path d="${dArea}" fill="var(--accent)" opacity="0.10"></path>`;
+  g+=`<path d="${dLine}" fill="none" stroke="var(--accent)" stroke-width="2"></path>`;
+  /* 实时点(空心圆) */
+  const li=s.length-1;
+  if(s[li].live){
+    g+=`<circle cx="${xs(li)}" cy="${ys(s[li].r)}" r="4.5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"></circle>
+        <text class="eventlab" x="${xs(li)}" y="${ys(s[li].r)-10}" text-anchor="end">实时 ${s[li].r.toFixed(3)}%</text>`;
+  }else{
+    g+=`<circle cx="${xs(li)}" cy="${ys(s[li].r)}" r="3.2" fill="var(--accent)"></circle>`;
+  }
+  drawChart('#bigwrap', g, W, H, s, i=>{
+    const x=s[i], rows=CODES.map((c,j)=>`
+      <div class="tt-row"><span class="n"><i style="background:${META[c].c}"></i>${META[c].n} ${c}</span>
+      <span class="val">${fmt(x.m[j],0)} 亿 · ${x.mc?(x.m[j]/x.mc*100).toFixed(3):'--'}%</span></div>`).join('');
+    return `<div class="tt-date">${x.d}${x.live?' · 盘中实时':''}</div>${rows}
+      <div class="tt-sum tt-row"><span class="n">合计占比</span><span class="val">${pct(x.r,3)}</span></div>
+      <div class="tt-row"><span class="n">指数 / 流通市值</span><span class="val">${fmt(x.c,0)} · ${fmt(x.mc/1e4,2)}万亿</span></div>`;
+  });
+  const pk=s.reduce((a,b)=>b.r>a.r?b:a,s[0]);
+  $('#peakStat').textContent=`窗口峰值 ${pct(pk.r,3)}（${pk.d}）`;
+}
+
+/* ================= 副图: 堆叠结构 ================= */
+function renderStack(){
+  const s=windowSeries().map(x=>({...x, parts:CODES.map((c,j)=>x.m[j]!=null? x.m[j]/x.mc*100 : null)}));
+  const on=CODES.filter(c=>showFunds.has(c));
+  const W=920,H=250,L=52,R=16,T=10,B=26;
+  const xs=i=>L+(W-L-R)*i/(s.length-1);
+  const totals=s.map(x=>on.reduce((a,c)=>a+(x.parts[CODES.indexOf(c)]||0),0));
+  const yMax=Math.max(...totals)*1.08||1;
+  const ys=v=>T+(H-T-B)*(1-v/yMax);
+  let g='';
+  niceTicks(0,yMax,4).forEach(v=>{
+    g+=`<line class="gridline" x1="${L}" x2="${W-R}" y1="${ys(v)}" y2="${ys(v)}"></line>
+        <text class="axis-t" x="${L-6}" y="${ys(v)+3.5}" text-anchor="end">${v.toFixed(1)}%</text>`;
+  });
+  const ticksIdx=[]; let lastYm='';
+  s.forEach((x,i)=>{const ym=x.d.slice(0,7); if(ym!==lastYm){lastYm=ym; ticksIdx.push(i);}});
+  const every=Math.max(1,Math.ceil(ticksIdx.length/10));
+  ticksIdx.filter((_,j)=>j%every===0).forEach(i=>{
+    g+=`<text class="axis-t" x="${xs(i)}" y="${H-8}" text-anchor="middle">${s[i].d.slice(0,7).replace('-','/')}</text>`;
+  });
+  /* 自底向上堆叠 */
+  const base=new Array(s.length).fill(0);
+  on.forEach(c=>{
+    const j=CODES.indexOf(c);
+    let dTop='',dBot='';
+    s.forEach((x,i)=>{
+      const v=x.parts[j]||0, b=base[i];
+      dTop+=(i?'L':'M')+xs(i)+','+ys(b+v);
+      dBot='L'+xs(i)+','+ys(b)+dBot;
+      base[i]=b+v;
+    });
+    g+=`<path d="${dTop} ${dBot} Z" fill="${META[c].c}" opacity="0.82" stroke="var(--surface)" stroke-width="0.5"></path>`;
+  });
+  g+=`<path d="${s.map((x,i)=>(i?'L':'M')+xs(i)+','+ys(totals[i])).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="1.6" opacity=".85"></path>`;
+  drawChart('#stackwrap', g, W, H, s, i=>{
+    const x=s[i];
+    const rows=on.map(c=>{const j=CODES.indexOf(c); return `
+      <div class="tt-row"><span class="n"><i style="background:${META[c].c}"></i>${META[c].n} ${c}</span>
+      <span class="val">${x.parts[j]!=null?x.parts[j].toFixed(3)+'%':'--'}</span></div>`;}).join('');
+    const tot=on.reduce((a,c)=>a+(x.parts[CODES.indexOf(c)]||0),0);
+    return `<div class="tt-date">${x.d}${x.live?' · 盘中实时':''}</div>${rows}
+      <div class="tt-sum tt-row"><span class="n">合计(显示中)</span><span class="val">${tot.toFixed(3)}%</span></div>`;
+  });
+}
+
+/* ================= SVG 公共绘制 + hover ================= */
+function drawChart(sel, inner, W, H, s, tipHTML){
+  const wrap=$(sel), tip=wrap.querySelector('.tooltip');
+  wrap.querySelector('svg')?.remove();
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const L=parseFloat(sel==='#bigwrap'?52:52);
+  inner+=`<rect id="hit" x="${L}" y="0" width="${W-L-16}" height="${H}" fill="transparent"></rect>
+          <line id="xh" class="gridline" y1="0" y2="${H}" style="display:none"></line>`;
+  svg.innerHTML=inner;
+  wrap.appendChild(svg);
+  const hit=svg.querySelector('#hit'), xh=svg.querySelector('#xh');
+  const move=e=>{
+    const r=svg.getBoundingClientRect();
+    const px=(e.clientX-r.left)*W/r.width;
+    const i=Math.max(0,Math.min(s.length-1,Math.round((px-L)/(W-L-16-0)*(s.length-1))));
+    const x=L+(W-L-16)*i/(s.length-1);
+    xh.setAttribute('x1',x); xh.setAttribute('x2',x); xh.style.display='';
+    tip.innerHTML=tipHTML(i); tip.style.display='block';
+    const wr=wrap.getBoundingClientRect();
+    let lx=(x)*r.width/W+14;
+    if(lx+tip.offsetWidth>wr.width-4) lx=(x)*r.width/W-tip.offsetWidth-14;
+    tip.style.left=lx+'px'; tip.style.top='10px';
+  };
+  hit.addEventListener('mousemove',move);
+  hit.addEventListener('mouseleave',()=>{tip.style.display='none'; xh.style.display='none';});
+}
+
+/* ================= 明细表 ================= */
+function renderTable(){
+  const s=DATA.series.filter(x=>x.r!=null).slice(-20).reverse();
+  let prev=null;
+  const rows=s.map(x=>{
+    const dr=prev!=null? x.r-prev : null; prev=x.r;
+    const tds=CODES.map((c,j)=>`<td>${fmt(x.m[j],0)}</td>`).join('');
+    return `<tr><td>${x.d}${x.live?' <span class="chiphint">实时</span>':''}</td>
+      <td>${fmt(x.c,2)}</td><td>${fmt(x.mc/1e4,2)}</td>${tds}
+      <td><b>${fmt(x.m.reduce((a,b)=>a+(b||0),0),0)}</b></td>
+      <td><b>${pct(x.r,3)}</b></td>
+      <td class="${dr==null?'':dr>=0?'pos':'neg'}">${dr==null?'--':(dr>=0?'+':'')+(dr*100).toFixed(1)+' bp'}</td></tr>`;
+  }).join('');
+  $('#tbl').innerHTML=`<thead><tr><th>日期</th><th>沪深300</th><th>流通市值(万亿)</th>
+    ${CODES.map(c=>`<th>${META[c].n}</th>`).join('')}<th>合计(亿)</th><th>占比</th><th>日变动</th></tr></thead><tbody>${rows}</tbody>`;
+}
+
+/* ================= 控件 ================= */
+function renderControls(){
+  const seg=$('#winSeg');
+  const opts=[['y1','近1年'],['y2','近2年'],['y3','近3年'],['all','全部']];
+  seg.innerHTML=opts.map(([k,t])=>`<button data-k="${k}" class="${k===WIN?'on':''}">${t}</button>`).join('');
+  seg.querySelectorAll('button').forEach(b=>b.onclick=()=>{WIN=b.dataset.k; renderControls(); renderBig(); renderStack();});
+  $('#fundChips').innerHTML=CODES.map(c=>`<span class="chip on" data-c="${c}"><span class="sw" style="background:${META[c].c}"></span>${META[c].n} ${c}</span>`).join('');
+  $('#fundChips').querySelectorAll('.chip').forEach(ch=>ch.onclick=()=>{
+    const c=ch.dataset.c;
+    if(showFunds.has(c)&&showFunds.size===1) return;
+    showFunds.has(c)?showFunds.delete(c):showFunds.add(c);
+    ch.classList.toggle('on'); renderStack();
+  });
+}
+
+/* ================= 启动 ================= */
+async function boot(){
+  try{
+    DATA=await loadData();
+    setStatus(`历史 ${DATA.series.length} 天 · 数据文件更新于 ${DATA.meta.updated.replace('T',' ')}`, '');
+    const lp=await livePoint();
+    const last=DATA.series[DATA.series.length-1];
+    if(lp && lp.d>last.d){ DATA.series.push(lp); setStatus(`历史 ${DATA.series.length-1} 天 + 今日实时点 · 数据文件更新于 ${DATA.meta.updated.replace('T',' ')}`, 'warn'); }
+    renderKPIs(); renderControls(); renderBig(); renderStack(); renderTable();
+    const a=DATA.meta.anchor||{};
+    $('#dataNote').textContent=`数据文件: ${DATA.series.length} 个交易日（${DATA.series[0].d} ~ ${DATA.series[DATA.series.length-1].d}）· 流通市值锚点 ${a.date||'?'} = ${a.mcapYi?fmt(a.mcapYi/1e4,2):'?'} 万亿${a.live?'（实时）':'（快照）'} · 本地构建时间 ${DATA.meta.updated}`;
+  }catch(e){
+    setStatus('数据加载失败: '+e.message+' —— 若为本仓库 fork 部署，请确认 data/ratio_daily.json 已生成', 'err');
+  }
+}
+$('#refreshBtn').onclick=()=>boot();
+boot();
+/* 交易日盘中每 5 分钟自动刷新实时点 */
+setInterval(()=>{ if(new Date().getHours()<15) boot(); }, 5*60*1000);
+</script>
+</body>
+</html>
